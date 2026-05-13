@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora — Log in</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-left">
+    <div class="auth-logo-big">agora</div>
+    <div class="auth-tagline">Connect with friends and the world around you.</div>
+  </div>
+
+  <div>
+    <!-- Login card -->
+    <div class="auth-card" id="loginCard">
+      <input class="auth-input" id="loginEmail"    type="email"    placeholder="Email"/>
+      <input class="auth-input" id="loginPassword" type="password" placeholder="Password"
+             onkeydown="if(event.key==='Enter') doLogin()"/>
+      <button class="btn btn-primary btn-block" style="font-size:18px;padding:14px"
+              onclick="doLogin()">Log in</button>
+      <div class="auth-error" id="loginError"></div>
+      <div class="auth-divider">or</div>
+      <button class="btn btn-green btn-block"
+              onclick="showRegister()">Create new account</button>
+    </div>
+  </div>
+</div>
+
+<!-- Register Modal -->
+<div class="modal-overlay" id="registerModal"
+     style="display:none" onclick="closeModal('registerModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Create a new account
+      <button class="modal-close"
+              onclick="document.getElementById('registerModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px">
+        It's quick and easy.
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <div class="form-group" style="margin:0">
+          <input id="regDisplay" type="text" placeholder="First name"
+                 style="width:100%;padding:10px 12px;background:var(--bg-3);
+                        border:1px solid var(--border);border-radius:var(--radius);
+                        color:var(--text);font-size:15px;font-family:inherit;outline:none"/>
+        </div>
+        <div class="form-group" style="margin:0">
+          <input id="regUsername" type="text" placeholder="Username"
+                 style="width:100%;padding:10px 12px;background:var(--bg-3);
+                        border:1px solid var(--border);border-radius:var(--radius);
+                        color:var(--text);font-size:15px;font-family:inherit;outline:none"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <input id="regEmail" type="email" placeholder="Email"/>
+      </div>
+      <div class="form-group">
+        <input id="regPassword" type="password" placeholder="New password"
+               onkeydown="if(event.key==='Enter') doRegister()"/>
+      </div>
+      <div class="form-group">
+        <input id="regLocation" type="text" placeholder="Location (optional)"/>
+      </div>
+      <div class="form-group">
+        <input id="regWork" type="text" placeholder="Where do you work? (optional)"/>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+        By clicking Sign Up, you agree to our Terms and Privacy Policy.
+      </p>
+      <button class="btn btn-green btn-block" onclick="doRegister()">Sign Up</button>
+      <div class="auth-error" id="registerError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="static/js/api.js"></script>
+<script>
+  if (isLoggedIn()) window.location.href = "index.html";
+  initTheme();
+
+  function showRegister() {
+    document.getElementById("registerModal").style.display = "flex";
+  }
+
+  async function doLogin() {
+    const email    = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+    const err      = document.getElementById("loginError");
+    err.textContent = "";
+    if (!email || !password) { err.textContent = "Fill in all fields."; return; }
+
+    const [status, data] = await apiLogin(email, password);
+    if (status === 200) {
+      setToken(data.access_token);
+      setUser(data.user);
+      window.location.href = "index.html";
+    } else {
+      err.textContent = data.detail || "Login failed.";
+    }
+  }
+
+  async function doRegister() {
+    const display_name = document.getElementById("regDisplay").value.trim();
+    const username     = document.getElementById("regUsername").value.trim();
+    const email        = document.getElementById("regEmail").value.trim();
+    const password     = document.getElementById("regPassword").value;
+    const location     = document.getElementById("regLocation").value.trim();
+    const work         = document.getElementById("regWork").value.trim();
+    const err          = document.getElementById("registerError");
+    err.textContent    = "";
+
+    if (!username || !email || !password) {
+      err.textContent = "Username, email and password are required."; return;
+    }
+
+    const [status, data] = await apiRegister({
+      username, display_name, email, password,
+      location: location || null,
+      work:     work || null,
+    });
+
+    if (status === 201) {
+      document.getElementById("registerModal").style.display = "none";
+      showToast("Account created! Please log in.", "success");
+    } else {
+      err.textContent = data.detail || "Registration failed.";
+    }
+  }
+</script>
+</body>
+</html>

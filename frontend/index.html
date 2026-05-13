@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="navbar-logo" onclick="window.location.href='index.html'"
+         style="cursor:pointer">agora</div>
+    <div class="nav-search">
+      <span style="color:var(--text-muted)">🔍</span>
+      <input id="navSearch" type="text" placeholder="Search Agora"
+             onkeydown="if(event.key==='Enter') doSearch()"/>
+    </div>
+  </div>
+
+  <div class="navbar-center">
+    <button class="nav-tab active" onclick="window.location.href='index.html'"
+            title="Home">🏠</button>
+    <button class="nav-tab" onclick="window.location.href='marketplace.html'"
+            title="Marketplace">🛒</button>
+    <button class="nav-tab" onclick="window.location.href='event.html'"
+            title="Events">📅</button>
+    <button class="nav-tab" onclick="window.location.href='group.html'"
+            title="Groups">👥</button>
+  </div>
+
+  <div class="navbar-right">
+    <button class="nav-icon-btn" id="notifBtn" onclick="toggleNotifPanel()"
+            title="Notifications">
+      🔔
+      <span class="notif-badge" id="notifBadge" style="display:none">0</span>
+    </button>
+    <button class="nav-icon-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    <div id="navAvatar" style="cursor:pointer"
+         onclick="window.location.href='profile.html?u='+getUser()?.username">
+    </div>
+    <button class="nav-icon-btn" onclick="logout()" title="Logout">⏻</button>
+  </div>
+</nav>
+
+<!-- Notifications panel -->
+<div id="notifPanel" style="display:none;position:fixed;top:64px;right:16px;
+     width:360px;max-height:500px;overflow-y:auto;z-index:150;
+     background:var(--bg-2);border-radius:var(--radius);
+     box-shadow:0 4px 24px rgba(0,0,0,0.2)">
+  <div style="padding:16px;font-size:18px;font-weight:700;
+              border-bottom:1px solid var(--border);
+              display:flex;justify-content:space-between;align-items:center">
+    Notifications
+    <button class="btn btn-ghost btn-sm" onclick="markAllRead()">Mark all read</button>
+  </div>
+  <div id="notifList"><div class="loader"><div class="spinner"></div></div></div>
+</div>
+
+<div class="page-layout">
+
+  <!-- Left sidebar -->
+  <aside class="left-sidebar">
+    <div id="leftSidebar"></div>
+  </aside>
+
+  <!-- Feed -->
+  <main>
+    <!-- Stories -->
+    <div class="stories-row" id="storiesRow">
+      <div class="story-card story-card-add" onclick="showPostModal()">
+        <div class="story-add-icon">＋</div>
+        <div class="story-card-name">Create Post</div>
+      </div>
+    </div>
+
+    <!-- Compose box -->
+    <div class="compose-box">
+      <div class="compose-top">
+        <div id="composeAvatar"></div>
+        <button class="compose-input" onclick="showPostModal()">
+          What's on your mind?
+        </button>
+      </div>
+      <div class="compose-divider"></div>
+      <div class="compose-actions">
+        <button class="compose-action-btn" onclick="showPostModal()">
+          📷 Photo
+        </button>
+        <button class="compose-action-btn"
+                onclick="window.location.href='event.html'">
+          📅 Event
+        </button>
+        <button class="compose-action-btn"
+                onclick="window.location.href='group.html'">
+          👥 Group
+        </button>
+      </div>
+    </div>
+
+    <!-- Feed tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn btn-primary btn-sm" id="btnFeed"
+              onclick="switchFeed('home', this)">
+        For You
+      </button>
+      <button class="btn btn-ghost btn-sm" id="btnFriends"
+              onclick="switchFeed('friends', this)">
+        Friends
+      </button>
+    </div>
+
+    <div id="feedLoader" class="loader"><div class="spinner"></div></div>
+    <div id="feedPosts"></div>
+    <div id="feedEmpty" class="empty" style="display:none">
+      <div class="empty-icon">📰</div>
+      <h3>Nothing here yet</h3>
+      <p>Add some friends to see their posts here.</p>
+    </div>
+  </main>
+
+  <!-- Right sidebar -->
+  <aside class="right-sidebar">
+    <div id="rightSidebar"></div>
+  </aside>
+</div>
+
+<!-- Post Modal -->
+<div class="modal-overlay" id="postModal"
+     style="display:none" onclick="closeModal('postModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Create post
+      <button class="modal-close"
+              onclick="document.getElementById('postModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+        <div id="modalAvatar"></div>
+        <div>
+          <div style="font-weight:700" id="modalName"></div>
+          <!-- Privacy selector -->
+          <div class="privacy-select" style="margin-top:6px">
+            <button class="privacy-opt selected" data-val="public"
+                    onclick="selectPrivacy('public', this)">🌐 Public</button>
+            <button class="privacy-opt" data-val="friends"
+                    onclick="selectPrivacy('friends', this)">👥 Friends</button>
+            <button class="privacy-opt" data-val="private"
+                    onclick="selectPrivacy('private', this)">🔒 Only me</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <textarea id="postBody" placeholder="What's on your mind?"
+                  style="font-size:20px;min-height:120px;border:none;background:none;
+                         resize:none;outline:none;color:var(--text);
+                         font-family:inherit;width:100%">
+        </textarea>
+      </div>
+      <div class="form-group">
+        <input id="postImageUrl" type="text" placeholder="Image URL (optional)"/>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="submitPost()">Post</button>
+      <div class="form-error" id="postError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="static/js/api.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.href = "login.html";
+  initTheme();
+
+  const me = getUser();
+  let selectedPrivacy = "public";
+
+  // Nav avatar
+  const navAv = document.getElementById("navAvatar");
+  navAv.innerHTML = avatarHTML(me, 38);
+
+  // Compose avatar
+  document.getElementById("composeAvatar").innerHTML = avatarHTML(me, 40);
+
+  // --- Left sidebar -----------------
+  function renderLeftSidebar() {
+    document.getElementById("leftSidebar").innerHTML = `
+      <div class="sidebar-item active"
+           onclick="window.location.href='index.html'">
+        <div class="sidebar-icon">🏠</div> Home
+      </div>
+      <div class="sidebar-item"
+           onclick="window.location.href='profile.html?u=${me.username}'">
+        <div class="sidebar-icon">
+          ${avatarHTML(me, 36).replace('onclick="event.stopPropagation();', 'onclick="')}
+        </div>
+        ${me.display_name || me.username}
+      </div>
+      <div class="sidebar-item"
+           onclick="window.location.href='group.html'">
+        <div class="sidebar-icon">👥</div> Groups
+      </div>
+      <div class="sidebar-item"
+           onclick="window.location.href='marketplace.html'">
+        <div class="sidebar-icon">🛒</div> Marketplace
+      </div>
+      <div class="sidebar-item"
+           onclick="window.location.href='event.html'">
+        <div class="sidebar-icon">📅</div> Events
+      </div>`;
+  }
+
+  // --- Right sidebar ----------------
+  async function renderRightSidebar() {
+    const [, reqs]  = await apiGetReceivedRequests();
+    const [, suggs] = await apiFriendSuggestions();
+    const sidebar   = document.getElementById("rightSidebar");
+
+    let html = "";
+
+    // Friend requests
+    if (Array.isArray(reqs) && reqs.length) {
+      html += `<div class="card">
+        <div class="card-header">Friend Requests <span style="color:var(--text-muted);font-size:14px">${reqs.length}</span></div>
+        <div style="padding:0 12px 12px">`;
+
+      html += reqs.slice(0, 3).map(r => `
+        <div class="friend-req-item">
+          ${avatarHTML(r.sender, 50)}
+          <div class="friend-req-info">
+            <div class="friend-req-name"
+                 onclick="window.location.href='profile.html?u=${r.sender.username}'">
+              ${r.sender.display_name || r.sender.username}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted)">${r.sender.friend_count} friends</div>
+            <div class="friend-req-btns">
+              <button class="btn btn-primary btn-sm"
+                      onclick="acceptReq(${r.request_id}, this)">Confirm</button>
+              <button class="btn btn-ghost btn-sm"
+                      onclick="rejectReq(${r.request_id}, this)">Delete</button>
+            </div>
+          </div>
+        </div>`).join("");
+
+      html += `</div></div>`;
+    }
+
+    // Suggestions
+    if (Array.isArray(suggs) && suggs.length) {
+      html += `<div class="card">
+        <div class="card-header">People You May Know</div>
+        <div style="padding:0 12px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">`;
+
+      html += suggs.slice(0, 4).map(u => `
+        <div class="suggest-item">
+          ${avatarHTML(u, 52)}
+          <div class="suggest-name"
+               onclick="window.location.href='profile.html?u=${u.username}'">
+            ${u.display_name || u.username}
+          </div>
+          <div class="suggest-mutual">@${u.username}</div>
+          <button class="btn btn-ghost btn-sm btn-block"
+                  onclick="addFriend('${u.username}', this)">
+            ＋ Add Friend
+          </button>
+        </div>`).join("");
+
+      html += `</div></div>`;
+    }
+
+    if (!html) {
+      html = `<div class="card" style="padding:16px;text-align:center;
+              color:var(--text-muted);font-size:14px">
+        No suggestions right now.
+      </div>`;
+    }
+
+    sidebar.innerHTML = html;
+  }
+
+  async function acceptReq(id, btn) {
+    await apiAcceptRequest(id);
+    btn.closest(".friend-req-item")?.remove();
+    showToast("Friend request accepted!", "success");
+    renderRightSidebar();
+  }
+
+  async function rejectReq(id, btn) {
+    await apiRejectRequest(id);
+    btn.closest(".friend-req-item")?.remove();
+  }
+
+  async function addFriend(username, btn) {
+    const [status, data] = await apiSendFriendRequest(username);
+    if (status === 201) {
+      btn.textContent = "Pending";
+      btn.disabled    = true;
+      showToast("Friend request sent!");
+    } else {
+      showToast(data.detail || "Failed.", "error");
+    }
+  }
+
+  // --- Feed ||||||||||||||-
+  async function loadFeed() {
+    document.getElementById("feedLoader").style.display = "flex";
+    document.getElementById("feedPosts").innerHTML      = "";
+    document.getElementById("feedEmpty").style.display  = "none";
+
+    const [, posts] = await apiGetHomeFeed();
+
+    document.getElementById("feedLoader").style.display = "none";
+
+    if (!Array.isArray(posts) || !posts.length) {
+      document.getElementById("feedEmpty").style.display = "block";
+      return;
+    }
+
+    document.getElementById("feedPosts").innerHTML =
+      posts.map(p => postCardHTML(p)).join("");
+  }
+
+  function switchFeed(type, btn) {
+    document.querySelectorAll(".page-layout main .btn").forEach(b => {
+      b.className = "btn btn-ghost btn-sm";
+    });
+    btn.className = "btn btn-primary btn-sm";
+    loadFeed();
+  }
+
+  // --- Notifications ----------------
+  async function loadNotifBadge() {
+    const [, data] = await apiUnreadCount();
+    const badge    = document.getElementById("notifBadge");
+    if (data.unread > 0) {
+      badge.textContent    = data.unread;
+      badge.style.display  = "flex";
+    } else {
+      badge.style.display  = "none";
+    }
+  }
+
+  let notifOpen = false;
+
+  async function toggleNotifPanel() {
+    const panel = document.getElementById("notifPanel");
+    notifOpen   = !notifOpen;
+    panel.style.display = notifOpen ? "block" : "none";
+    if (notifOpen) loadNotifications();
+  }
+
+  async function loadNotifications() {
+    const [, notifs] = await apiGetNotifications();
+    const list       = document.getElementById("notifList");
+
+    if (!Array.isArray(notifs) || !notifs.length) {
+      list.innerHTML = `<div style="padding:20px;text-align:center;
+        color:var(--text-muted);font-size:14px">No notifications yet.</div>`;
+      return;
+    }
+
+    list.innerHTML = notifs.map(n => `
+      <div style="display:flex;gap:12px;padding:12px 16px;
+                  background:${!n.is_read ? 'var(--bg-3)' : 'transparent'};
+                  border-bottom:1px solid var(--border);cursor:pointer"
+           onclick="window.location.href='profile.html?u=${n.actor?.username || ''}'">
+        ${n.actor ? avatarHTML(n.actor, 40) : '<div class="avatar" style="width:40px;height:40px">🔔</div>'}
+        <div style="flex:1">
+          <span style="font-weight:600">${n.actor?.display_name || n.actor?.username || "Someone"}</span>
+          <span style="font-size:14px"> ${n.label}</span>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
+            ${timeAgo(n.created_at)}
+          </div>
+        </div>
+        ${!n.is_read ? '<div style="width:10px;height:10px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:4px"></div>' : ''}
+      </div>`).join("");
+  }
+
+  async function markAllRead() {
+    await apiMarkAllRead();
+    document.getElementById("notifBadge").style.display = "none";
+    loadNotifications();
+    showToast("All marked as read");
+  }
+
+  // --- Post modal -------------------
+  function showPostModal() {
+    document.getElementById("postBody").value    = "";
+    document.getElementById("postImageUrl").value = "";
+    document.getElementById("postError").textContent = "";
+    document.getElementById("modalName").textContent =
+      me.display_name || me.username;
+    document.getElementById("modalAvatar").innerHTML = avatarHTML(me, 40);
+    selectPrivacy("public",
+      document.querySelector(".privacy-opt[data-val='public']"));
+    document.getElementById("postModal").style.display = "flex";
+    setTimeout(() => document.getElementById("postBody").focus(), 100);
+  }
+
+  function selectPrivacy(val, btn) {
+    selectedPrivacy = val;
+    document.querySelectorAll(".privacy-opt").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+  }
+
+  async function submitPost() {
+    const body      = document.getElementById("postBody").value.trim();
+    const image_url = document.getElementById("postImageUrl").value.trim() || null;
+    const err       = document.getElementById("postError");
+    err.textContent = "";
+
+    if (!body) { err.textContent = "Write something first."; return; }
+
+    const [status, data] = await apiCreatePost(body, selectedPrivacy, image_url, null);
+    if (status === 201) {
+      document.getElementById("postModal").style.display = "none";
+      document.getElementById("feedPosts")
+        .insertAdjacentHTML("afterbegin", postCardHTML(data));
+      document.getElementById("feedEmpty").style.display = "none";
+      showToast("Post shared!", "success");
+    } else {
+      err.textContent = data.detail || "Failed to post.";
+    }
+  }
+
+  // --- Search ----====-
+  function doSearch() {
+    const q = document.getElementById("navSearch").value.trim();
+    if (q) window.location.href = `profile.html?search=${encodeURIComponent(q)}`;
+  }
+
+  // --- Init ||||||||||||||-
+  function init() {
+    renderLeftSidebar();
+    renderRightSidebar();
+    loadFeed();
+    loadNotifBadge();
+    setInterval(loadNotifBadge, 30000);
+  }
+
+  init();
+</script>
+</body>
+</html>

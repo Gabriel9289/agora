@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora — Groups</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="navbar-logo" onclick="window.location.href='index.html'"
+         style="cursor:pointer">agora</div>
+  </div>
+  <div class="navbar-center">
+    <button class="nav-tab" onclick="window.location.href='index.html'">🏠</button>
+    <button class="nav-tab active">👥</button>
+    <button class="nav-tab" onclick="window.location.href='marketplace.html'">🛒</button>
+    <button class="nav-tab" onclick="window.location.href='event.html'">📅</button>
+  </div>
+  <div class="navbar-right">
+    <button class="nav-icon-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+</nav>
+
+<div class="page-layout-2col">
+
+  <!-- Left sidebar -->
+  <aside class="left-sidebar">
+    <div class="card">
+      <div class="card-header">
+        Groups
+        <button class="btn btn-primary btn-sm"
+                onclick="document.getElementById('createGroupModal').style.display='flex'">
+          + Create
+        </button>
+      </div>
+      <div style="padding:0 8px 8px">
+        <div class="sidebar-item active" id="tabYourGroups"
+             onclick="showGroupsTab('yours', this)">
+          <div class="sidebar-icon">👥</div> Your groups
+        </div>
+        <div class="sidebar-item" id="tabDiscover"
+             onclick="showGroupsTab('discover', this)">
+          <div class="sidebar-icon">🔍</div> Discover
+        </div>
+      </div>
+    </div>
+
+    <div id="groupListPanel">
+      <div class="loader"><div class="spinner"></div></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div id="groupMainContent">
+      <div class="empty">
+        <div class="empty-icon">👥</div>
+        <h3>Select a group</h3>
+        <p>Choose a group from the left or discover new ones.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Create group modal -->
+<div class="modal-overlay" id="createGroupModal"
+     style="display:none" onclick="closeModal('createGroupModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Create group
+      <button class="modal-close"
+              onclick="document.getElementById('createGroupModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Group name</label>
+        <input id="newGroupName" type="text" placeholder="e.g. Backend Devs ZA"/>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="newGroupDesc" placeholder="What is this group about?"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Privacy</label>
+        <select id="newGroupPrivacy">
+          <option value="public">🌐 Public — anyone can join</option>
+          <option value="private">🔒 Private — invite only</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="createGroup()">Create</button>
+      <div class="form-error" id="createGroupError"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Post in group modal -->
+<div class="modal-overlay" id="groupPostModal"
+     style="display:none" onclick="closeModal('groupPostModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Post in group
+      <button class="modal-close"
+              onclick="document.getElementById('groupPostModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <textarea id="groupPostBody" placeholder="Write something..."
+                  style="min-height:100px"></textarea>
+      </div>
+      <div class="form-group">
+        <input id="groupPostImage" type="text" placeholder="Image URL (optional)"/>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="submitGroupPost()">Post</button>
+      <div class="form-error" id="groupPostError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="static/js/api.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.href = "login.html";
+  initTheme();
+
+  const me = getUser();
+  let activeGroupId  = null;
+  let currentGroupTab = "yours";
+
+  // --- Group list -------------------
+  async function loadGroupList(type) {
+    const panel = document.getElementById("groupListPanel");
+    panel.innerHTML = `<div class="loader"><div class="spinner"></div></div>`;
+
+    const [, groups] = type === "yours"
+      ? await apiGetMyGroups()
+      : await apiExploreGroups();
+
+    if (!Array.isArray(groups) || !groups.length) {
+      panel.innerHTML = `<div style="padding:16px;text-align:center;
+        color:var(--text-muted);font-size:14px">
+        ${type === "yours" ? "You haven't joined any groups yet." : "No public groups found."}
+      </div>`;
+      return;
+    }
+
+    panel.innerHTML = groups.map(g => `
+      <div class="sidebar-item ${activeGroupId === g.id ? 'active' : ''}"
+           id="group-item-${g.id}"
+           onclick="openGroup(${g.id})">
+        <div class="sidebar-icon">👥</div>
+        <div style="min-width:0">
+          <div style="font-weight:600;font-size:14px;overflow:hidden;
+                      text-overflow:ellipsis;white-space:nowrap">${g.name}</div>
+          <div style="font-size:12px;color:var(--text-muted)">
+            ${g.member_count} member${g.member_count !== 1 ? "s" : ""}
+          </div>
+        </div>
+      </div>`).join("");
+  }
+
+  function showGroupsTab(type, el) {
+    currentGroupTab = type;
+    document.querySelectorAll(".sidebar-item[id^='tab']")
+      .forEach(i => i.classList.remove("active"));
+    el.classList.add("active");
+    loadGroupList(type);
+  }
+
+  // --- Open group -------------------
+  async function openGroup(groupId) {
+    activeGroupId = groupId;
+    document.querySelectorAll(".sidebar-item[id^='group-item']")
+      .forEach(i => i.classList.remove("active"));
+    document.getElementById(`group-item-${groupId}`)?.classList.add("active");
+
+    const main = document.getElementById("groupMainContent");
+    main.innerHTML = `<div class="loader"><div class="spinner"></div></div>`;
+
+    const [, group] = await apiGetGroup(groupId);
+    const [, posts] = await apiGetGroupPosts(groupId);
+
+    main.innerHTML = `
+      <!-- Group header -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="height:180px;background:linear-gradient(135deg,var(--accent),#9c27b0);
+                    border-radius:var(--radius) var(--radius) 0 0;display:flex;
+                    align-items:flex-end;padding:16px">
+          <div>
+            <div style="color:#fff;font-size:24px;font-weight:800">${group.name}</div>
+            <div style="color:rgba(255,255,255,0.8);font-size:14px">
+              ${group.privacy === "public" ? "🌐 Public" : "🔒 Private"} ·
+              ${group.member_count} member${group.member_count !== 1 ? "s" : ""}
+            </div>
+          </div>
+        </div>
+        <div style="padding:12px 16px;display:flex;gap:8px">
+          ${group.is_member
+            ? `<button class="btn btn-primary" onclick="document.getElementById('groupPostModal').style.display='flex'">
+                 ✏️ Write post
+               </button>
+               <button class="btn btn-ghost" onclick="leaveGroup(${groupId})">Leave group</button>`
+            : `<button class="btn btn-primary" onclick="joinGroup(${groupId})">Join group</button>`
+          }
+        </div>
+        ${group.description
+          ? `<div style="padding:0 16px 12px;font-size:15px;color:var(--text-muted)">${group.description}</div>`
+          : ""}
+      </div>
+
+      <!-- Members preview -->
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-header">Members</div>
+        <div style="padding:0 16px 12px;display:flex;gap:8px;flex-wrap:wrap">
+          ${group.members.slice(0, 8).map(m => `
+            <div style="text-align:center;cursor:pointer"
+                 onclick="window.location.href='profile.html?u=${m.username}'">
+              ${avatarHTML(m, 44)}
+              <div style="font-size:11px;margin-top:2px;max-width:44px;
+                          overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                ${m.display_name || m.username}
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>
+
+      <!-- Posts -->
+      <div id="groupPostsList">
+        ${Array.isArray(posts) && posts.length
+          ? posts.map(p => postCardHTML(p)).join("")
+          : `<div class="empty">
+               <div class="empty-icon">📝</div>
+               <h3>No posts yet</h3>
+               <p>Be the first to post in this group.</p>
+             </div>`}
+      </div>`;
+  }
+
+  // --- Group actions ----------------
+  async function joinGroup(id) {
+    const [status, data] = await apiJoinGroup(id);
+    if (status === 200) {
+      showToast(data.message, "success");
+      openGroup(id);
+      loadGroupList(currentGroupTab);
+    } else {
+      showToast(data.detail || "Failed.", "error");
+    }
+  }
+
+  async function leaveGroup(id) {
+    if (!confirm("Leave this group?")) return;
+    const status = await apiLeaveGroup(id);
+    if (status === 204) {
+      showToast("Left group.");
+      activeGroupId = null;
+      document.getElementById("groupMainContent").innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">👥</div>
+          <h3>Select a group</h3>
+        </div>`;
+      loadGroupList(currentGroupTab);
+    }
+  }
+
+  async function createGroup() {
+    const name    = document.getElementById("newGroupName").value.trim();
+    const desc    = document.getElementById("newGroupDesc").value.trim();
+    const privacy = document.getElementById("newGroupPrivacy").value;
+    const err     = document.getElementById("createGroupError");
+    err.textContent = "";
+    if (!name) { err.textContent = "Name is required."; return; }
+
+    const [status, data] = await apiCreateGroup({ name, description: desc, privacy });
+    if (status === 201) {
+      document.getElementById("createGroupModal").style.display = "none";
+      document.getElementById("newGroupName").value = "";
+      document.getElementById("newGroupDesc").value = "";
+      showToast("Group created!", "success");
+      loadGroupList("yours");
+      openGroup(data.id);
+    } else {
+      err.textContent = data.detail || "Failed.";
+    }
+  }
+
+  async function submitGroupPost() {
+    const body      = document.getElementById("groupPostBody").value.trim();
+    const image_url = document.getElementById("groupPostImage").value.trim() || null;
+    const err       = document.getElementById("groupPostError");
+    err.textContent = "";
+
+    if (!body) { err.textContent = "Write something first."; return; }
+    if (!activeGroupId) { err.textContent = "No group selected."; return; }
+
+    const [status, data] = await apiCreatePost(body, "public", image_url, activeGroupId);
+    if (status === 201) {
+      document.getElementById("groupPostModal").style.display = "none";
+      document.getElementById("groupPostBody").value  = "";
+      document.getElementById("groupPostImage").value = "";
+      const list = document.getElementById("groupPostsList");
+      if (list) list.insertAdjacentHTML("afterbegin", postCardHTML(data));
+      showToast("Posted!", "success");
+    } else {
+      err.textContent = data.detail || "Failed.";
+    }
+  }
+
+  loadGroupList("yours");
+</script>
+</body>
+</html>

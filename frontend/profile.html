@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora — Profile</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+  <style>
+    .profile-cover {
+      height: 300px;
+      background: linear-gradient(135deg, #1877f2, #9c27b0);
+      position: relative;
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+
+    .profile-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+
+    .profile-identity {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 16px;
+      position: relative;
+    }
+
+    .profile-avatar-wrap {
+      margin-top: -80px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .profile-big-avatar {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 60px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 4px solid var(--bg-2);
+      overflow: hidden;
+    }
+
+    .profile-big-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-name {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+
+    .profile-friend-count {
+      font-size: 15px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .profile-tabs {
+      display: flex;
+      max-width: 860px;
+      margin: 0 auto;
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+    }
+
+    .profile-tab {
+      padding: 14px 16px;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--text-muted);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      margin-bottom: -1px;
+    }
+
+    .profile-tab:hover  { color: var(--text); background: var(--bg-3); border-radius: 8px 8px 0 0; }
+    .profile-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .profile-content {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+    }
+
+    .about-card { background: var(--bg-2); border-radius: var(--radius); box-shadow: var(--card-shadow); padding: 16px; }
+    .about-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+
+    .about-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .friends-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .friend-grid-item {
+      cursor: pointer;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .friend-grid-item:hover { opacity: 0.85; }
+
+    .friend-grid-thumb {
+      aspect-ratio: 1;
+      background: var(--bg-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+    }
+
+    .friend-grid-name {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 4px;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    /* Search results panel */
+    .search-results {
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 0 16px;
+    }
+
+    @media (max-width: 700px) {
+      .profile-content { grid-template-columns: 1fr; }
+      .profile-big-avatar { width: 100px; height: 100px; font-size: 38px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="navbar-logo" onclick="window.location.href='index.html'"
+         style="cursor:pointer">agora</div>
+  </div>
+  <div class="navbar-center">
+    <button class="nav-tab" onclick="window.location.href='index.html'">🏠</button>
+    <button class="nav-tab" onclick="window.location.href='marketplace.html'">🛒</button>
+    <button class="nav-tab" onclick="window.location.href='event.html'">📅</button>
+    <button class="nav-tab" onclick="window.location.href='group.html'">👥</button>
+  </div>
+  <div class="navbar-right">
+    <button class="nav-icon-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    <button class="nav-icon-btn" onclick="window.location.href='index.html'"
+            title="Back to feed">←</button>
+  </div>
+</nav>
+
+<div id="profileLoader" class="loader" style="margin-top:60px">
+  <div class="spinner"></div>
+</div>
+
+<!-- Search results view -->
+<div id="searchView" style="display:none">
+  <div class="search-results">
+    <h2 style="margin-bottom:16px;font-size:20px" id="searchTitle"></h2>
+    <div id="searchResultsList"></div>
+  </div>
+</div>
+
+<!-- Profile view -->
+<div id="profileView" style="display:none">
+  <!-- Cover -->
+  <div class="profile-cover" id="coverBg"></div>
+
+  <!-- Identity -->
+  <div class="profile-identity">
+    <div class="profile-avatar-wrap">
+      <div>
+        <div class="profile-big-avatar" id="bigAvatar"></div>
+        <div style="margin-top:8px">
+          <div class="profile-name" id="profileName"></div>
+          <div class="profile-friend-count" id="profileFriendCount"></div>
+          <div id="profileBio" style="font-size:15px;color:var(--text-muted)"></div>
+        </div>
+      </div>
+      <div id="profileActions" style="display:flex;gap:8px;align-items:flex-end;padding-bottom:4px"></div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="profile-tabs">
+    <button class="profile-tab active" onclick="switchTab('posts', this)">Posts</button>
+    <button class="profile-tab" onclick="switchTab('about', this)">About</button>
+    <button class="profile-tab" onclick="switchTab('friends', this)">Friends</button>
+  </div>
+
+  <!-- Content -->
+  <div class="profile-content">
+    <!-- Left -->
+    <div>
+      <div class="about-card" id="aboutCard">
+        <div class="about-title">Intro</div>
+        <div id="introContent"></div>
+      </div>
+
+      <div class="about-card" style="margin-top:12px" id="friendsPreviewCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="about-title" style="margin:0">Friends</div>
+          <button class="card-link" onclick="switchTab('friends',
+            document.querySelector('.profile-tab:nth-child(3)'))">
+            See all
+          </button>
+        </div>
+        <div class="friends-grid" id="friendsPreviewGrid"></div>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div id="mainContent">
+      <div class="loader"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit profile modal -->
+<div class="modal-overlay" id="editModal"
+     style="display:none" onclick="closeModal('editModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Edit profile
+      <button class="modal-close"
+              onclick="document.getElementById('editModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Display name</label>
+        <input id="editDisplay" type="text"/>
+      </div>
+      <div class="form-group">
+        <label>Bio</label>
+        <textarea id="editBio"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Location</label>
+        <input id="editLocation" type="text"/>
+      </div>
+      <div class="form-group">
+        <label>Work</label>
+        <input id="editWork" type="text"/>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveProfile()">Save</button>
+      <div class="form-error" id="editError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="static/js/api.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.href = "login.html";
+  initTheme();
+
+  const params       = new URLSearchParams(window.location.search);
+  const username     = params.get("u");
+  const searchQuery  = params.get("search");
+  const me           = getUser();
+  let profileData    = {};
+  let currentTab     = "posts";
+
+  // --- Search mode -----------------
+  if (searchQuery) {
+    document.getElementById("profileLoader").style.display = "none";
+    document.getElementById("searchView").style.display    = "block";
+    document.getElementById("searchTitle").textContent     =
+      `Results for "${searchQuery}"`;
+    loadSearchResults(searchQuery);
+  } else if (!username) {
+    window.location.href = "index.html";
+  } else {
+    loadProfile();
+  }
+
+  async function loadSearchResults(q) {
+    const [, users] = await apiSearchUsers(q);
+    const list      = document.getElementById("searchResultsList");
+
+    if (!Array.isArray(users) || !users.length) {
+      list.innerHTML = `<div class="empty">
+        <div class="empty-icon">🔍</div>
+        <h3>No results</h3>
+        <p>No users found for "${q}"</p>
+      </div>`;
+      return;
+    }
+
+    list.innerHTML = users.map(u => `
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;
+                  background:var(--bg-2);border-radius:var(--radius);
+                  margin-bottom:8px;cursor:pointer;box-shadow:var(--card-shadow)"
+           onclick="window.location.href='profile.html?u=${u.username}'">
+        ${avatarHTML(u, 56)}
+        <div style="flex:1">
+          <div style="font-weight:700;font-size:16px">
+            ${u.display_name || u.username}
+          </div>
+          <div style="font-size:14px;color:var(--text-muted)">
+            @${u.username} · ${u.friend_count} friends
+          </div>
+        </div>
+        ${u.username !== me.username
+          ? `<button class="btn btn-ghost btn-sm"
+                     onclick="event.stopPropagation();addFriendSearch('${u.username}', this)">
+               ${u.friendship?.status === 'friends'    ? '✓ Friends'  :
+                 u.friendship?.status === 'request_sent' ? 'Pending'  :
+                 '+ Add Friend'}
+             </button>`
+          : ""}
+      </div>`).join("");
+  }
+
+  async function addFriendSearch(username, btn) {
+    const [status, data] = await apiSendFriendRequest(username);
+    if (status === 201) { btn.textContent = "Pending"; btn.disabled = true; }
+    else showToast(data.detail || "Failed.", "error");
+  }
+
+  // --- Load profile -----------------
+  async function loadProfile() {
+    const [status, data] = await apiGetProfile(username);
+    if (status !== 200) {
+      showToast("Profile not found.", "error");
+      setTimeout(() => window.location.href = "index.html", 1500);
+      return;
+    }
+
+    profileData = data;
+    document.title = `${data.display_name || data.username} — Agora`;
+
+    // Avatar
+    const bigAv = document.getElementById("bigAvatar");
+    if (data.avatar_url) {
+      bigAv.innerHTML = `<img src="${data.avatar_url}" alt="${data.username}"/>`;
+    } else {
+      bigAv.textContent = (data.display_name || data.username)[0].toUpperCase();
+    }
+
+    document.getElementById("profileName").textContent =
+      data.display_name || data.username;
+    document.getElementById("profileFriendCount").textContent =
+      `${data.friend_count} friend${data.friend_count !== 1 ? "s" : ""}`;
+    document.getElementById("profileBio").textContent =
+      data.bio || "";
+
+    // Intro card
+    let introHTML = "";
+    if (data.work)     introHTML += `<div class="about-row">💼 Works at <strong style="margin-left:4px">${data.work}</strong></div>`;
+    if (data.location) introHTML += `<div class="about-row">📍 Lives in <strong style="margin-left:4px">${data.location}</strong></div>`;
+    introHTML += `<div class="about-row">📅 Joined ${new Date(data.joined).toLocaleDateString("en-ZA", { month: "long", year: "numeric" })}</div>`;
+    document.getElementById("introContent").innerHTML = introHTML || `<div style="color:var(--text-muted);font-size:14px">No info yet.</div>`;
+
+    // Action buttons
+    const actions = document.getElementById("profileActions");
+    if (me.username === username) {
+      actions.innerHTML = `
+        <button class="btn btn-ghost" onclick="showEditModal()">
+          ✏️ Edit profile
+        </button>`;
+    } else {
+      const fs = data.friendship?.status;
+      let friendBtn = "";
+      if (fs === "friends") {
+        friendBtn = `<button class="btn btn-ghost" onclick="unfriend('${username}', this)">✓ Friends</button>`;
+      } else if (fs === "request_sent") {
+        friendBtn = `<button class="btn btn-ghost" disabled>Pending...</button>`;
+      } else if (fs === "request_received") {
+        friendBtn = `
+          <button class="btn btn-primary"
+                  onclick="acceptReq(${data.friendship.request_id}, this)">
+            Confirm Request
+          </button>`;
+      } else {
+        friendBtn = `
+          <button class="btn btn-primary" id="addFriendBtn"
+                  onclick="sendRequest('${username}')">
+            ➕ Add Friend
+          </button>`;
+      }
+      actions.innerHTML = `
+        ${friendBtn}
+        <button class="btn btn-ghost"
+                onclick="window.location.href='index.html'">
+          💬 Message
+        </button>`;
+    }
+
+    document.getElementById("profileLoader").style.display = "none";
+    document.getElementById("profileView").style.display   = "block";
+
+    loadFriendsPreview();
+    loadTabContent("posts");
+  }
+
+  // --- Friend actions ---------------
+  async function sendRequest(uname) {
+    const [status, data] = await apiSendFriendRequest(uname);
+    if (status === 201) {
+      document.getElementById("addFriendBtn").textContent = "Pending...";
+      document.getElementById("addFriendBtn").disabled    = true;
+      showToast("Friend request sent!");
+    } else {
+      showToast(data.detail || "Failed.", "error");
+    }
+  }
+
+  async function acceptReq(id, btn) {
+    await apiAcceptRequest(id);
+    btn.closest("div").innerHTML = `<button class="btn btn-ghost" onclick="unfriend('${username}', this)">✓ Friends</button>
+      <button class="btn btn-ghost">💬 Message</button>`;
+    showToast("You are now friends!", "success");
+    loadProfile();
+  }
+
+  async function unfriend(uname, btn) {
+    if (!confirm(`Unfriend ${uname}?`)) return;
+    await apiUnfriend(uname);
+    btn.textContent = "➕ Add Friend";
+    btn.onclick     = () => sendRequest(uname);
+    showToast("Unfriended.");
+  }
+
+  // --- Tabs ||||||||||||||-
+  function switchTab(tab, el) {
+    currentTab = tab;
+    document.querySelectorAll(".profile-tab")
+      .forEach(t => t.classList.remove("active"));
+    if (el) el.classList.add("active");
+    loadTabContent(tab);
+  }
+
+  async function loadTabContent(tab) {
+    const main = document.getElementById("mainContent");
+    main.innerHTML = `<div class="loader"><div class="spinner"></div></div>`;
+
+    if (tab === "posts") {
+      const [, posts] = await apiGetUserPosts(username);
+      if (!Array.isArray(posts) || !posts.length) {
+        main.innerHTML = `<div class="empty">
+          <div class="empty-icon">📝</div>
+          <h3>No posts yet</h3>
+          <p>${me.username === username ? "Share something!" : "@" + username + " hasn't posted yet."}</p>
+        </div>`;
+        return;
+      }
+      main.innerHTML = posts.map(p => postCardHTML(p)).join("");
+    }
+
+    if (tab === "about") {
+      main.innerHTML = `
+        <div class="about-card">
+          <div class="about-title">About</div>
+          ${profileData.bio
+            ? `<p style="font-size:15px;margin-bottom:12px">${profileData.bio}</p>` : ""}
+          ${profileData.work
+            ? `<div class="about-row">💼 Works at <strong style="margin-left:4px">${profileData.work}</strong></div>` : ""}
+          ${profileData.location
+            ? `<div class="about-row">📍 Lives in <strong style="margin-left:4px">${profileData.location}</strong></div>` : ""}
+          <div class="about-row">📅 Joined ${new Date(profileData.joined).toLocaleDateString("en-ZA", { month: "long", year: "numeric" })}</div>
+          <div class="about-row">👥 ${profileData.friend_count} friend${profileData.friend_count !== 1 ? "s" : ""}</div>
+        </div>`;
+    }
+
+    if (tab === "friends") {
+      const [, friends] = await apiGetFriends();
+      if (!Array.isArray(friends) || !friends.length) {
+        main.innerHTML = `<div class="empty">
+          <div class="empty-icon">👥</div>
+          <h3>No friends yet</h3>
+        </div>`;
+        return;
+      }
+      main.innerHTML = `
+        <div class="about-card">
+          <div class="about-title">Friends · ${friends.length}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
+            ${friends.map(f => `
+              <div class="friend-grid-item"
+                   onclick="window.location.href='profile.html?u=${f.username}'">
+                <div class="friend-grid-thumb">
+                  ${f.avatar_url
+                    ? `<img src="${f.avatar_url}" style="width:100%;height:100%;object-fit:cover"/>`
+                    : (f.display_name || f.username)[0].toUpperCase()}
+                </div>
+                <div class="friend-grid-name">
+                  ${f.display_name || f.username}
+                </div>
+              </div>`).join("")}
+          </div>
+        </div>`;
+    }
+  }
+
+  // --- Friends preview --------------
+  async function loadFriendsPreview() {
+    const [, friends] = await apiGetFriends();
+    const grid = document.getElementById("friendsPreviewGrid");
+    if (!Array.isArray(friends) || !friends.length) {
+      grid.innerHTML = `<div style="color:var(--text-muted);font-size:13px;grid-column:1/-1">No friends yet.</div>`;
+      return;
+    }
+    grid.innerHTML = friends.slice(0, 6).map(f => `
+      <div class="friend-grid-item"
+           onclick="window.location.href='profile.html?u=${f.username}'">
+        <div class="friend-grid-thumb">
+          ${f.avatar_url
+            ? `<img src="${f.avatar_url}" style="width:100%;height:100%;object-fit:cover"/>`
+            : (f.display_name || f.username)[0].toUpperCase()}
+        </div>
+        <div class="friend-grid-name">${f.display_name || f.username}</div>
+      </div>`).join("");
+  }
+
+  // --- Edit profile -----------------
+  function showEditModal() {
+    document.getElementById("editDisplay").value  = profileData.display_name || "";
+    document.getElementById("editBio").value      = profileData.bio || "";
+    document.getElementById("editLocation").value = profileData.location || "";
+    document.getElementById("editWork").value     = profileData.work || "";
+    document.getElementById("editModal").style.display = "flex";
+  }
+
+  async function saveProfile() {
+    const data = {
+      display_name: document.getElementById("editDisplay").value.trim(),
+      bio:          document.getElementById("editBio").value.trim(),
+      location:     document.getElementById("editLocation").value.trim(),
+      work:         document.getElementById("editWork").value.trim(),
+    };
+    const [status, result] = await apiUpdateProfile(data);
+    if (status === 200) {
+      setUser({ ...me, ...data });
+      document.getElementById("editModal").style.display = "none";
+      showToast("Profile updated!", "success");
+      loadProfile();
+    } else {
+      document.getElementById("editError").textContent =
+        result.detail || "Update failed.";
+    }
+  }
+</script>
+</body>
+</html>

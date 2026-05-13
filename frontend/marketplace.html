@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora — Marketplace</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="navbar-logo" onclick="window.location.href='index.html'"
+         style="cursor:pointer">agora</div>
+    <div class="nav-search">
+      <span style="color:var(--text-muted)">🔍</span>
+      <input id="marketSearch" type="text" placeholder="Search Marketplace"
+             onkeydown="if(event.key==='Enter') doSearch()"/>
+    </div>
+  </div>
+  <div class="navbar-center">
+    <button class="nav-tab" onclick="window.location.href='index.html'">🏠</button>
+    <button class="nav-tab" onclick="window.location.href='group.html'">👥</button>
+    <button class="nav-tab" onclick="window.location.href='event.html'">📅</button>
+    <button class="nav-tab active">🛒</button>
+  </div>
+  <div class="navbar-right">
+    <button class="nav-icon-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+</nav>
+
+<div class="page-layout-2col">
+
+  <!-- Left sidebar -->
+  <aside class="left-sidebar">
+    <div class="card">
+      <div class="card-header">
+        Marketplace
+        <button class="btn btn-primary btn-sm"
+                onclick="document.getElementById('createListingModal').style.display='flex'">
+          + Sell
+        </button>
+      </div>
+      <div style="padding:0 8px 8px">
+        <div class="sidebar-item active" onclick="filterCategory(null, this)">
+          <div class="sidebar-icon">🛒</div> All categories
+        </div>
+        <div id="categoriesList"></div>
+        <div class="sidebar-item" onclick="showMyListings()">
+          <div class="sidebar-icon">📦</div> Your listings
+        </div>
+      </div>
+    </div>
+
+    <!-- Price filter -->
+    <div class="card" style="padding:16px">
+      <div style="font-weight:700;margin-bottom:10px">Price range</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="minPrice" type="number" placeholder="Min (R)"
+               style="width:80px;padding:8px;background:var(--bg-3);
+                      border:1px solid var(--border);border-radius:var(--radius);
+                      color:var(--text);font-size:14px;font-family:inherit;outline:none"/>
+        <span style="color:var(--text-muted)">–</span>
+        <input id="maxPrice" type="number" placeholder="Max (R)"
+               style="width:80px;padding:8px;background:var(--bg-3);
+                      border:1px solid var(--border);border-radius:var(--radius);
+                      color:var(--text);font-size:14px;font-family:inherit;outline:none"/>
+        <button class="btn btn-primary btn-sm" onclick="applyPriceFilter()">Go</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div id="marketTitle" style="font-size:22px;font-weight:800;
+         padding:0 0 12px;margin-bottom:4px">
+      Today's picks
+    </div>
+    <div id="marketLoader" class="loader"><div class="spinner"></div></div>
+    <div id="listingGrid" class="listing-grid" style="padding:0"></div>
+    <div id="marketEmpty" class="empty" style="display:none">
+      <div class="empty-icon">🛒</div>
+      <h3>Nothing here yet</h3>
+      <p>Be the first to list something!</p>
+    </div>
+
+    <!-- Listing detail -->
+    <div id="listingDetail" style="display:none"></div>
+  </main>
+</div>
+
+<!-- Create listing modal -->
+<div class="modal-overlay" id="createListingModal"
+     style="display:none" onclick="closeModal('createListingModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Create listing
+      <button class="modal-close"
+              onclick="document.getElementById('createListingModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Title</label>
+        <input id="lstTitle" type="text" placeholder="What are you selling?"/>
+      </div>
+      <div class="form-group">
+        <label>Price (in Rand)</label>
+        <input id="lstPrice" type="number" placeholder="e.g. 299.99" step="0.01"/>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="lstCategory">
+          <option value="Electronics">Electronics</option>
+          <option value="Vehicles">Vehicles</option>
+          <option value="Clothing">Clothing</option>
+          <option value="Furniture">Furniture</option>
+          <option value="Books">Books</option>
+          <option value="Sports">Sports</option>
+          <option value="Garden">Garden</option>
+          <option value="Toys">Toys</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="lstDesc" placeholder="Describe your item..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Image URL (optional)</label>
+        <input id="lstImage" type="text" placeholder="https://..."/>
+      </div>
+      <div class="form-group">
+        <label>Location</label>
+        <input id="lstLocation" type="text" placeholder="e.g. Pretoria, Gauteng"/>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="createListing()">List item</button>
+      <div class="form-error" id="createListingError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="static/js/api.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.href = "login.html";
+  initTheme();
+
+  const me = getUser();
+  let currentFilter = {};
+
+  const CATEGORY_ICONS = {
+    "Electronics": "📱", "Vehicles": "🚗", "Clothing": "👕",
+    "Furniture": "🛋️",  "Books": "📚",    "Sports": "⚽",
+    "Garden": "🌱",      "Toys": "🎮",     "Other": "📦"
+  };
+
+  // --- Categories -------------------
+  function renderCategories() {
+    const list = document.getElementById("categoriesList");
+    list.innerHTML = Object.entries(CATEGORY_ICONS).map(([cat, icon]) => `
+      <div class="sidebar-item" onclick="filterCategory('${cat}', this)">
+        <div class="sidebar-icon">${icon}</div> ${cat}
+      </div>`).join("");
+  }
+
+  // --- Load listings ----------------
+  async function loadListings(params = {}) {
+    document.getElementById("marketLoader").style.display = "flex";
+    document.getElementById("listingGrid").style.display  = "none";
+    document.getElementById("marketEmpty").style.display  = "none";
+    document.getElementById("listingDetail").style.display = "none";
+    document.getElementById("listingGrid").style.display  = "grid";
+
+    const [, listings] = await apiGetListings(params);
+
+    document.getElementById("marketLoader").style.display = "none";
+
+    if (!Array.isArray(listings) || !listings.length) {
+      document.getElementById("listingGrid").style.display = "none";
+      document.getElementById("marketEmpty").style.display = "block";
+      return;
+    }
+
+    document.getElementById("listingGrid").innerHTML = listings.map(l => `
+      <div class="listing-card" onclick="openListing(${l.id})">
+        <div class="listing-img">
+          ${l.image_url
+            ? `<img src="${l.image_url}" onerror="this.style.display='none'"/>`
+            : CATEGORY_ICONS[l.category] || "📦"}
+        </div>
+        <div class="listing-info">
+          <div class="listing-price">${l.price_str}</div>
+          <div class="listing-title">${l.title}</div>
+          <div class="listing-location">
+            ${l.location || ""}
+          </div>
+        </div>
+      </div>`).join("");
+  }
+
+  // --- Filters ----====
+  function filterCategory(cat, el) {
+    document.querySelectorAll(".sidebar-item").forEach(i => i.classList.remove("active"));
+    el.classList.add("active");
+    currentFilter = cat ? { category: cat } : {};
+    document.getElementById("marketTitle").textContent = cat || "Today's picks";
+    loadListings(currentFilter);
+  }
+
+  function doSearch() {
+    const q = document.getElementById("marketSearch").value.trim();
+    if (!q) return;
+    currentFilter = { search: q };
+    document.getElementById("marketTitle").textContent = `Results for "${q}"`;
+    loadListings(currentFilter);
+  }
+
+  function applyPriceFilter() {
+    const min = document.getElementById("minPrice").value;
+    const max = document.getElementById("maxPrice").value;
+    const params = { ...currentFilter };
+    if (min) params.min_price = Math.round(parseFloat(min) * 100);
+    if (max) params.max_price = Math.round(parseFloat(max) * 100);
+    loadListings(params);
+  }
+
+  async function showMyListings() {
+    document.querySelectorAll(".sidebar-item").forEach(i => i.classList.remove("active"));
+    document.getElementById("marketTitle").textContent = "Your listings";
+    document.getElementById("marketLoader").style.display = "flex";
+    document.getElementById("listingGrid").style.display  = "none";
+    document.getElementById("listingDetail").style.display = "none";
+
+    const [, listings] = await apiGetListings();
+    const mine = Array.isArray(listings)
+      ? listings.filter(l => l.is_mine)
+      : [];
+
+    document.getElementById("marketLoader").style.display = "none";
+
+    if (!mine.length) {
+      document.getElementById("marketEmpty").style.display = "block";
+      return;
+    }
+
+    document.getElementById("listingGrid").style.display  = "grid";
+    document.getElementById("listingGrid").innerHTML = mine.map(l => `
+      <div class="listing-card" onclick="openListing(${l.id})">
+        <div class="listing-img">
+          ${l.image_url
+            ? `<img src="${l.image_url}" onerror="this.style.display='none'"/>`
+            : CATEGORY_ICONS[l.category] || "📦"}
+          ${l.is_sold
+            ? `<div style="position:absolute;top:8px;right:8px;background:var(--red);
+                color:#fff;font-size:11px;font-weight:700;padding:2px 8px;
+                border-radius:20px">SOLD</div>`
+            : ""}
+        </div>
+        <div class="listing-info">
+          <div class="listing-price">${l.price_str}</div>
+          <div class="listing-title">${l.title}</div>
+        </div>
+      </div>`).join("");
+  }
+
+  // --- Listing detail ---------------
+  async function openListing(id) {
+    document.getElementById("listingGrid").style.display   = "none";
+    document.getElementById("marketEmpty").style.display   = "none";
+    document.getElementById("listingDetail").style.display = "block";
+    document.getElementById("listingDetail").innerHTML     =
+      `<div class="loader"><div class="spinner"></div></div>`;
+
+    const [, l] = await apiGetListing(id);
+
+    document.getElementById("listingDetail").innerHTML = `
+      <button class="btn btn-ghost btn-sm" style="margin-bottom:12px"
+              onclick="document.getElementById('listingDetail').style.display='none';
+                       document.getElementById('listingGrid').style.display='grid'">
+        ← Back
+      </button>
+
+      <div class="card" style="padding:0">
+        <div style="height:320px;background:var(--bg-3);display:flex;
+                    align-items:center;justify-content:center;font-size:80px;
+                    overflow:hidden">
+          ${l.image_url
+            ? `<img src="${l.image_url}" style="width:100%;height:100%;object-fit:cover"/>`
+            : CATEGORY_ICONS[l.category] || "📦"}
+        </div>
+
+        <div style="padding:20px">
+          ${l.is_sold
+            ? `<div style="background:var(--red);color:#fff;display:inline-block;
+                padding:4px 12px;border-radius:20px;font-size:13px;
+                font-weight:700;margin-bottom:12px">SOLD</div>`
+            : ""}
+
+          <div style="font-size:28px;font-weight:800;margin-bottom:4px">
+            ${l.price_str}
+          </div>
+          <div style="font-size:20px;font-weight:600;margin-bottom:8px">${l.title}</div>
+          <div style="font-size:14px;color:var(--text-muted);margin-bottom:4px">
+            📦 ${l.category}
+            ${l.location ? ` · 📍 ${l.location}` : ""}
+          </div>
+          <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+            Listed ${timeAgo(l.created_at)}
+          </div>
+
+          ${l.description
+            ? `<p style="font-size:15px;line-height:1.6;margin-bottom:16px">
+                 ${l.description}
+               </p>`
+            : ""}
+
+          <!-- Seller -->
+          <div style="display:flex;align-items:center;gap:12px;
+                      padding:14px;background:var(--bg-3);
+                      border-radius:var(--radius);margin-bottom:16px">
+            ${avatarHTML(l.seller, 44)}
+            <div>
+              <div style="font-weight:700;cursor:pointer"
+                   onclick="window.location.href='profile.html?u=${l.seller.username}'">
+                ${l.seller.display_name || l.seller.username}
+              </div>
+              <div style="font-size:13px;color:var(--text-muted)">Seller</div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div style="display:flex;gap:8px">
+            ${!l.is_mine && !l.is_sold
+              ? `<button class="btn btn-primary" onclick="contactSeller(${l.id})">
+                   💬 Message seller
+                 </button>`
+              : ""}
+            ${l.is_mine && !l.is_sold
+              ? `<button class="btn btn-ghost"
+                         onclick="markSold(${l.id})">
+                   Mark as sold
+                 </button>`
+              : ""}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function contactSeller(id) {
+    const [, data] = await apiContactSeller(id);
+    if (data.seller_username) {
+      showToast("Seller notified!", "success");
+    }
+  }
+
+  async function markSold(id) {
+    if (!confirm("Mark this listing as sold?")) return;
+    await apiMarkSold(id);
+    showToast("Marked as sold.");
+    openListing(id);
+  }
+
+  // --- Create listing ---------------
+  async function createListing() {
+    const title    = document.getElementById("lstTitle").value.trim();
+    const priceR   = parseFloat(document.getElementById("lstPrice").value);
+    const category = document.getElementById("lstCategory").value;
+    const desc     = document.getElementById("lstDesc").value.trim();
+    const image    = document.getElementById("lstImage").value.trim() || null;
+    const location = document.getElementById("lstLocation").value.trim();
+    const err      = document.getElementById("createListingError");
+    err.textContent = "";
+
+    if (!title)           { err.textContent = "Title is required.";            return; }
+    if (isNaN(priceR) || priceR < 0) { err.textContent = "Enter a valid price."; return; }
+
+    const [status, data] = await apiCreateListing({
+      title,
+      description: desc || null,
+      price:       Math.round(priceR * 100),  // convert to cents
+      category,
+      image_url:   image,
+      location:    location || null,
+    });
+
+    if (status === 201) {
+      document.getElementById("createListingModal").style.display = "none";
+      showToast("Listed successfully!", "success");
+      loadListings();
+    } else {
+      err.textContent = data.detail || "Failed.";
+    }
+  }
+
+  renderCategories();
+  loadListings();
+</script>
+</body>
+</html>

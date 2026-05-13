@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agora — Events</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="navbar-logo" onclick="window.location.href='index.html'"
+         style="cursor:pointer">agora</div>
+  </div>
+  <div class="navbar-center">
+    <button class="nav-tab" onclick="window.location.href='index.html'">🏠</button>
+    <button class="nav-tab" onclick="window.location.href='group.html'">👥</button>
+    <button class="nav-tab active">📅</button>
+    <button class="nav-tab" onclick="window.location.href='marketplace.html'">🛒</button>
+  </div>
+  <div class="navbar-right">
+    <button class="nav-icon-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+</nav>
+
+<div class="page-layout-2col">
+
+  <!-- Left sidebar -->
+  <aside class="left-sidebar">
+    <div class="card">
+      <div class="card-header">
+        Events
+        <button class="btn btn-primary btn-sm"
+                onclick="document.getElementById('createEventModal').style.display='flex'">
+          + Create
+        </button>
+      </div>
+      <div style="padding:0 8px 8px">
+        <div class="sidebar-item active" id="tabAllEvents"
+             onclick="switchEventsTab('all', this)">
+          <div class="sidebar-icon">🌐</div> All events
+        </div>
+        <div class="sidebar-item" id="tabMyEvents"
+             onclick="switchEventsTab('mine', this)">
+          <div class="sidebar-icon">⭐</div> Your events
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div id="eventsLoader" class="loader"><div class="spinner"></div></div>
+    <div id="eventsList"></div>
+
+    <!-- Event detail panel -->
+    <div id="eventDetail" style="display:none"></div>
+  </main>
+</div>
+
+<!-- Create event modal -->
+<div class="modal-overlay" id="createEventModal"
+     style="display:none" onclick="closeModal('createEventModal', event)">
+  <div class="modal">
+    <div class="modal-header">
+      Create event
+      <button class="modal-close"
+              onclick="document.getElementById('createEventModal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Event name</label>
+        <input id="evTitle" type="text" placeholder="e.g. Dev Meetup Pretoria"/>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="evDesc" placeholder="What's happening?"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Location</label>
+        <input id="evLocation" type="text" placeholder="e.g. Menlyn, Pretoria"/>
+      </div>
+      <div class="form-group">
+        <label>Start date & time</label>
+        <input id="evStart" type="datetime-local"/>
+      </div>
+      <div class="form-group">
+        <label>End date & time (optional)</label>
+        <input id="evEnd" type="datetime-local"/>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="createEvent()">Create event</button>
+      <div class="form-error" id="createEventError"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="static/js/api.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.href = "login.html";
+  initTheme();
+
+  const me = getUser();
+  let eventsTab = "all";
+
+  async function loadEvents(type) {
+    document.getElementById("eventsLoader").style.display = "flex";
+    document.getElementById("eventsList").innerHTML       = "";
+    document.getElementById("eventDetail").style.display  = "none";
+
+    const [, events] = type === "mine"
+      ? await apiGetMyEvents()
+      : await apiGetEvents();
+
+    document.getElementById("eventsLoader").style.display = "none";
+
+    if (!Array.isArray(events) || !events.length) {
+      document.getElementById("eventsList").innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">📅</div>
+          <h3>No events yet</h3>
+          <p>${type === "mine" ? "Create your first event!" : "No upcoming events."}</p>
+        </div>`;
+      return;
+    }
+
+    document.getElementById("eventsList").innerHTML = events.map(e => `
+      <div class="event-card" onclick="openEvent(${e.id})">
+        <div class="event-card-img">📅</div>
+        <div class="event-card-body">
+          <div class="event-card-title">${e.title}</div>
+          <div class="event-card-meta">
+            ${formatDate(e.starts_at)}
+            ${e.location ? ` · 📍 ${e.location}` : ""}
+          </div>
+          <div class="event-card-going">
+            ${e.going} going · ${e.maybe} maybe
+          </div>
+          <div style="margin-top:8px;display:flex;gap:6px">
+            <button class="btn btn-primary btn-sm"
+                    onclick="event.stopPropagation();rsvp(${e.id},'going',this)">
+              ${e.my_rsvp === 'going' ? '✓ Going' : 'Going'}
+            </button>
+            <button class="btn btn-ghost btn-sm"
+                    onclick="event.stopPropagation();rsvp(${e.id},'maybe',this)">
+              ${e.my_rsvp === 'maybe' ? '✓ Maybe' : 'Maybe'}
+            </button>
+          </div>
+        </div>
+      </div>`).join("");
+  }
+
+  function switchEventsTab(type, el) {
+    eventsTab = type;
+    document.querySelectorAll(".sidebar-item[id^='tab']")
+      .forEach(i => i.classList.remove("active"));
+    el.classList.add("active");
+    loadEvents(type);
+  }
+
+  async function openEvent(id) {
+    document.getElementById("eventsList").style.display  = "none";
+    document.getElementById("eventDetail").style.display = "block";
+    document.getElementById("eventDetail").innerHTML     =
+      `<div class="loader"><div class="spinner"></div></div>`;
+
+    const [, event] = await apiGetEvent(id);
+
+    document.getElementById("eventDetail").innerHTML = `
+      <button class="btn btn-ghost btn-sm" style="margin-bottom:12px"
+              onclick="document.getElementById('eventsList').style.display='block';
+                       document.getElementById('eventDetail').style.display='none'">
+        ← Back to events
+      </button>
+
+      <div class="card">
+        <div style="height:200px;background:linear-gradient(135deg,var(--accent),#7b1fa2);
+                    display:flex;align-items:center;justify-content:center;font-size:64px">
+          📅
+        </div>
+        <div style="padding:20px">
+          <h2 style="font-size:24px;font-weight:800;margin-bottom:8px">${event.title}</h2>
+          <div style="font-size:15px;color:var(--text-muted);margin-bottom:12px">
+            🕐 ${formatDate(event.starts_at)}
+            ${event.ends_at ? ` → ${formatDate(event.ends_at)}` : ""}
+          </div>
+          ${event.location
+            ? `<div style="font-size:15px;margin-bottom:12px">📍 ${event.location}</div>`
+            : ""}
+          ${event.description
+            ? `<p style="font-size:15px;line-height:1.6;margin-bottom:16px">${event.description}</p>`
+            : ""}
+
+          <!-- RSVP buttons -->
+          <div style="display:flex;gap:8px;margin-bottom:16px">
+            <button class="btn ${event.my_rsvp === 'going'    ? 'btn-primary' : 'btn-ghost'}"
+                    id="rsvp-going"
+                    onclick="rsvpDetail(${id},'going')">
+              ✓ Going (${event.going})
+            </button>
+            <button class="btn ${event.my_rsvp === 'maybe'    ? 'btn-primary' : 'btn-ghost'}"
+                    id="rsvp-maybe"
+                    onclick="rsvpDetail(${id},'maybe')">
+              ? Maybe (${event.maybe})
+            </button>
+            <button class="btn ${event.my_rsvp === 'notgoing' ? 'btn-danger'  : 'btn-ghost'}"
+                    id="rsvp-notgoing"
+                    onclick="rsvpDetail(${id},'notgoing')">
+              ✗ Can't go (${event.notgoing})
+            </button>
+          </div>
+
+          <!-- Host -->
+          <div style="display:flex;align-items:center;gap:10px;
+                      padding:12px;background:var(--bg-3);border-radius:var(--radius)">
+            ${avatarHTML(event.creator, 40)}
+            <div>
+              <div style="font-weight:600">Hosted by ${event.creator.display_name || event.creator.username}</div>
+              <div style="font-size:13px;color:var(--text-muted)">Event creator</div>
+            </div>
+          </div>
+
+          <!-- Attendees -->
+          ${event.attendees?.length
+            ? `<div style="margin-top:16px">
+                 <div style="font-weight:700;margin-bottom:8px">Going (${event.going})</div>
+                 <div style="display:flex;flex-wrap:wrap;gap:8px">
+                   ${event.attendees.map(a => avatarHTML(a, 36)).join("")}
+                 </div>
+               </div>`
+            : ""}
+        </div>
+      </div>`;
+  }
+
+  async function rsvp(eventId, status, btn) {
+    await apiRsvp(eventId, status);
+    showToast(status === "going" ? "You're going! 🎉" : "Marked as maybe");
+    loadEvents(eventsTab);
+  }
+
+  async function rsvpDetail(eventId, status) {
+    await apiRsvp(eventId, status);
+    showToast(
+      status === "going"    ? "You're going! 🎉" :
+      status === "maybe"    ? "Marked as maybe"   :
+                              "Marked as can't go"
+    );
+    openEvent(eventId);
+  }
+
+  async function createEvent() {
+    const title    = document.getElementById("evTitle").value.trim();
+    const desc     = document.getElementById("evDesc").value.trim();
+    const location = document.getElementById("evLocation").value.trim();
+    const starts   = document.getElementById("evStart").value;
+    const ends     = document.getElementById("evEnd").value;
+    const err      = document.getElementById("createEventError");
+    err.textContent = "";
+
+    if (!title || !starts) {
+      err.textContent = "Name and start time are required."; return;
+    }
+
+    const [status, data] = await apiCreateEvent({
+      title,
+      description: desc || null,
+      location:    location || null,
+      starts_at:   new Date(starts).toISOString(),
+      ends_at:     ends ? new Date(ends).toISOString() : null,
+    });
+
+    if (status === 201) {
+      document.getElementById("createEventModal").style.display = "none";
+      showToast("Event created!", "success");
+      loadEvents(eventsTab);
+    } else {
+      err.textContent = data.detail || "Failed.";
+    }
+  }
+
+  loadEvents("all");
+</script>
+</body>
+</html>
